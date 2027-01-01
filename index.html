@@ -1,384 +1,95 @@
-import React, { useState, useEffect, useRef } from 'react';
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>סימולציה: ציפה ניטרלית</title>
+<style>
+  body{margin:0;padding:16px;font-family:Arial,sans-serif;background:#eefaff;color:#1f2937;text-align:center}
+  main{max-width:720px;margin:auto}
+  section{background:#fff;border-radius:16px;padding:20px;margin-bottom:16px}
+  #tank{position:relative;width:min(300px,100%);height:400px;margin:auto;background:#d6efff;border:4px solid #ccc;border-radius:12px}
+  #fluid{position:absolute;bottom:0;width:100%;height:340px;border-top:2px solid #60a5fa}
+  #ball{position:absolute;left:calc(50% - 28px);width:50px;height:50px;line-height:50px;border:3px solid #fff;border-radius:50%;color:#fff;font-weight:bold;box-shadow:0 4px 10px #0005;touch-action:none;user-select:none}
+  input{width:100%}
+  ul{text-align:right}
+  a{display:block;margin:10px;font-weight:bold}
+</style>
+</head>
+<body>
+<main>
+  <h1>סימולציה: ציפה ניטרלית ("ריחוף")</h1>
+  <p><small>עריכה: מילכה ברקו גרש</small></p>
+  <p id="status" aria-live="polite"></p>
+  <section>
+    <div id="tank"><div id="fluid"></div><div id="ball"></div></div>
+  </section>
+  <section>
+    <label>צפיפות הגוף: <b id="ov"></b> ק"ג/מ³<input id="obj" type="range" min="500" max="1500" value="1000"></label>
+    <p></p>
+    <label>צפיפות הנוזל: <b id="fv"></b> ק"ג/מ³<input id="liq" type="range" min="500" max="1500" value="1000"></label>
+    <p>הפרש צפיפות: <b id="diff" dir="ltr"></b></p>
+    <p>🔵 צף (קל מהנוזל) 🟢 ציפה ניטרלית 🔴 שוקע (כבד מהנוזל)</p>
+  </section>
+  <section>
+    <h2>מה זה ציפה ניטרלית?</h2>
+    <p>כשצפיפות הגוף <b>שווה</b> לצפיפות הנוזל, הגוף נמצא בציפה ניטרלית: הוא לא שוקע ולא צף, וכוח הכבידה שווה לכוח העילוי (ארכימדס).</p>
+    <ul>
+      <li><b>צוללות:</b> משנות כמות מים במכלים</li>
+      <li><b>דגים:</b> משתמשים בשלפוחית ציפה</li>
+      <li><b>אסטרונאוטים:</b> מתאמנים בבריכות ענק</li>
+    </ul>
+  </section>
+  <section>
+    <h2>📺 סרטונים קשורים</h2>
+    <a href="https://www.youtube.com/watch?v=YSdMWI2hFAA&t=1s" target="_blank" rel="noopener">🎬 סרטון 1 - הדגמת ציפה ניטרלית</a>
+    <a href="https://www.youtube.com/watch?v=wxwfvU5-gt0" target="_blank" rel="noopener">🎬 סרטון 2 - ריחוף במים</a>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let y = 270, v = 0, drag = false, wasNeutral = true;
+const diff = () => $('obj').value - $('liq').value;
+const neutral = () => Math.abs(diff()) < 10;
+const draw = () => $('ball').style.top = (y - 28) + 'px';
 
-export default function NeutralBuoyancySimulation() {
-  const [fluidDensity, setFluidDensity] = useState(1000);
-  const [objectDensity, setObjectDensity] = useState(1000);
-  const [objectPosition, setObjectPosition] = useState(270); // מיקום התחלתי באמצע הנוזל
-  const [velocity, setVelocity] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-  const [lastNeutralCheck, setLastNeutralCheck] = useState(true);
-
-  const containerHeight = 400;
-  const fluidHeight = 340; // הגדלתי את גובה הנוזל כדי שיהיה מקום לשקיעה
-  const objectSize = 50;
-  const gravity = 0.8;
-  const fluidResistance = 0.88;
-  const containerRef = useRef(null);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      if (isDragging) return;
-
-      setObjectPosition(prev => {
-        const densityDiff = objectDensity - fluidDensity;
-        const isNeutral = Math.abs(densityDiff) < 10;
-        
-        // אם עברנו למצב ציפה ניטרלית, נחזיר את הגוף למרכז
-        if (isNeutral && !lastNeutralCheck) {
-          setLastNeutralCheck(true);
-          setVelocity(0);
-          const middlePosition = containerHeight - fluidHeight / 2;
-          return middlePosition;
-        }
-        
-        if (!isNeutral) {
-          setLastNeutralCheck(false);
-        }
-        
-        // אם זה ציפה ניטרלית - הגוף נשאר במקום
-        if (isNeutral) {
-          return prev;
-        }
-        
-        // כוח חיובי = שקיעה (למטה), כוח שלילי = ציפה (למעלה)
-        const buoyancyForce = densityDiff * 0.001;
-        
-        let newVelocity = velocity + buoyancyForce;
-        newVelocity *= fluidResistance;
-        
-        setVelocity(newVelocity);
-        
-        let newPos = prev + newVelocity;
-        
-        // גבול עליון - חלק גדול מהגוף בולט מעל פני הנוזל כשהוא צף
-        const waterSurfaceY = containerHeight - fluidHeight;
-        const topLimit = waterSurfaceY - objectSize * 0.1; // 60% מהגוף מעל המים
-        if (newPos < topLimit) {
-          newPos = topLimit;
-          setVelocity(0);
-        }
-        
-        // גבול תחתון - תחתית הכלי
-        const bottomLimit = containerHeight - objectSize / 2;
-        if (newPos > bottomLimit) {
-          newPos = bottomLimit;
-          setVelocity(0);
-        }
-        
-        return newPos;
-      });
-    }, 20);
-
-    return () => clearInterval(interval);
-  }, [velocity, objectDensity, fluidDensity, isDragging, fluidHeight, containerHeight, objectSize, lastNeutralCheck]);
-
-  const handleMouseDown = (e) => {
-    const diff = Math.abs(objectDensity - fluidDensity);
-    if (diff < 10) { // רק בציפה ניטרלית
-      setIsDragging(true);
-      setVelocity(0);
-    }
-  };
-
-  const handleMouseMove = (e) => {
-    if (!isDragging || !containerRef.current) return;
-    
-    const rect = containerRef.current.getBoundingClientRect();
-    const y = e.clientY - rect.top;
-    
-    const waterSurfaceY = containerHeight - fluidHeight;
-    const topLimit = waterSurfaceY - objectSize * 0.1;
-    const bottomLimit = containerHeight - objectSize / 2;
-    
-    let newPos = Math.max(topLimit, Math.min(bottomLimit, y));
-    setObjectPosition(newPos);
-  };
-
-  const handleMouseUp = () => {
-    setIsDragging(false);
-  };
-
-  const handleTouchStart = (e) => {
-    const diff = Math.abs(objectDensity - fluidDensity);
-    if (diff < 10) { // רק בציפה ניטרלית
-      setIsDragging(true);
-      setVelocity(0);
-    }
-  };
-
-  const handleTouchMove = (e) => {
-    if (!isDragging || !containerRef.current) return;
-    
-    const rect = containerRef.current.getBoundingClientRect();
-    const touch = e.touches[0];
-    const y = touch.clientY - rect.top;
-    
-    const waterSurfaceY = containerHeight - fluidHeight;
-    const topLimit = waterSurfaceY - objectSize * 0.1;
-    const bottomLimit = containerHeight - objectSize / 2;
-    
-    let newPos = Math.max(topLimit, Math.min(bottomLimit, y));
-    setObjectPosition(newPos);
-  };
-
-  const handleTouchEnd = () => {
-    setIsDragging(false);
-  };
-
-  useEffect(() => {
-    if (isDragging) {
-      window.addEventListener('mousemove', handleMouseMove);
-      window.addEventListener('mouseup', handleMouseUp);
-      window.addEventListener('touchmove', handleTouchMove);
-      window.addEventListener('touchend', handleTouchEnd);
-      
-      return () => {
-        window.removeEventListener('mousemove', handleMouseMove);
-        window.removeEventListener('mouseup', handleMouseUp);
-        window.removeEventListener('touchmove', handleTouchMove);
-        window.removeEventListener('touchend', handleTouchEnd);
-      };
-    }
-  }, [isDragging]);
-
-  const getObjectColor = () => {
-    if (objectDensity < fluidDensity) return '#60a5fa';
-    if (objectDensity > fluidDensity) return '#f87171';
-    return '#34d399';
-  };
-
-  const getStatusText = () => {
-    const diff = Math.abs(objectDensity - fluidDensity);
-    if (diff < 10) {
-      return 'ציפה ניטרלית - גררו את הגוף לכל מקום והוא יישאר שם!';
-    } else if (objectDensity < fluidDensity) {
-      return 'הגוף צף - נע כלפי מעלה';
-    } else {
-      return 'הגוף שוקע - נע כלפי מטה';
-    }
-  };
-
-  const getFluidColor = () => {
-    const opacity = Math.min(fluidDensity / 2000, 0.8);
-    return `rgba(59, 130, 246, ${opacity})`;
-  };
-
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-cyan-50 p-8" dir="rtl">
-      <div className="max-w-6xl mx-auto">
-        <h1 className="text-4xl font-bold text-center mb-2 text-gray-800">
-          סימולציה: ציפה ניטרלית ("ריחוף")
-        </h1>
-        <p className="text-center text-gray-500 text-sm mb-1">
-          עריכה: מילכה ברקו גרש
-        </p>
-        <p className="text-center text-gray-600 mb-8">
-          {getStatusText()}
-        </p>
-
-        <div className="grid md:grid-cols-2 gap-8">
-          {/* אזור הסימולציה */}
-          <div className="bg-white rounded-2xl shadow-xl p-6">
-            <div 
-              ref={containerRef}
-              className="relative border-4 border-gray-300 rounded-xl mx-auto"
-              style={{ 
-                width: '300px', 
-                height: `${containerHeight}px`,
-                background: 'linear-gradient(to bottom, #e0f2fe 0%, #bae6fd 100%)',
-                cursor: isDragging ? 'grabbing' : 'default',
-                overflow: 'visible',
-                position: 'relative'
-              }}
-            >
-              {/* הנוזל */}
-              <div
-                className="absolute bottom-0 w-full transition-all duration-300"
-                style={{
-                  height: `${fluidHeight}px`,
-                  background: getFluidColor(),
-                  overflow: 'visible'
-                }}
-              >
-                {/* קווי רשת בנוזל */}
-                {[...Array(7)].map((_, i) => (
-                  <div 
-                    key={i}
-                    className="absolute w-full border-t border-white opacity-20"
-                    style={{ bottom: `${i * 50}px` }}
-                  />
-                ))}
-                
-                {/* קו פני השטח */}
-                <div className="absolute top-0 w-full border-t-2 border-blue-400 opacity-60"></div>
-              </div>
-              
-              {/* הגוף - מחוץ לקונטיינר של הנוזל כדי שלא ייחתך */}
-              <div
-                onMouseDown={handleMouseDown}
-                onTouchStart={handleTouchStart}
-                className="absolute rounded-full shadow-2xl transition-colors duration-300"
-                style={{
-                  width: `${objectSize}px`,
-                  height: `${objectSize}px`,
-                  top: `${objectPosition - objectSize / 2}px`,
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  backgroundColor: getObjectColor(),
-                  border: '3px solid white',
-                  cursor: Math.abs(objectDensity - fluidDensity) < 10 ? 'grab' : 'not-allowed'
-                }}
-              >
-                <div className="w-full h-full flex items-center justify-center text-white font-bold text-sm">
-                  {objectDensity}
-                </div>
-              </div>
-
-              {/* אינדיקטור אוויר */}
-              <div className="absolute top-2 right-2 text-gray-700 text-xs bg-white bg-opacity-70 px-2 py-1 rounded">
-                אוויר
-              </div>
-            </div>
-
-            {/* הוראות */}
-            <div className="mt-4 text-center text-sm text-gray-600 bg-blue-50 p-3 rounded-lg">
-              {Math.abs(objectDensity - fluidDensity) < 10 ? (
-                <>💡 <strong>ציפה ניטרלית!</strong> גררו את הגוף למיקום אחר - הוא יישאר שם!</>
-              ) : (
-                <>👁️ שימו לב איך הגוף {objectDensity < fluidDensity ? 'צף כלפי מעלה' : 'שוקע כלפי מטה'}!</>
-              )}
-            </div>
-          </div>
-
-          {/* פאנל בקרה */}
-          <div className="space-y-6">
-            <div className="bg-white rounded-2xl shadow-xl p-6">
-              <h3 className="text-xl font-bold mb-4 text-gray-800">שליטה בנתונים</h3>
-              
-              <div className="space-y-6">
-                <div>
-                  <label className="block text-sm font-semibold mb-2 text-gray-700">
-                    צפיפות הגוף: {objectDensity} ק"ג/מ³
-                  </label>
-                  <input
-                    type="range"
-                    min="500"
-                    max="1500"
-                    value={objectDensity}
-                    onChange={(e) => setObjectDensity(Number(e.target.value))}
-                    className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
-                  />
-                  <div className="flex justify-between text-xs text-gray-500 mt-1">
-                    <span>קל (500)</span>
-                    <span>כבד (1500)</span>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold mb-2 text-gray-700">
-                    צפיפות הנוזל: {fluidDensity} ק"ג/מ³
-                  </label>
-                  <input
-                    type="range"
-                    min="500"
-                    max="1500"
-                    value={fluidDensity}
-                    onChange={(e) => setFluidDensity(Number(e.target.value))}
-                    className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
-                  />
-                  <div className="flex justify-between text-xs text-gray-500 mt-1">
-                    <span>דליל (500)</span>
-                    <span>צפוף (1500)</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* אינדיקטור מצב */}
-              <div className="mt-6 p-4 rounded-lg" style={{ backgroundColor: `${getObjectColor()}20` }}>
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-gray-700">הפרש צפיפות:</span>
-                  <span className="text-2xl font-bold" style={{ color: getObjectColor() }}>
-                    {objectDensity - fluidDensity}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* הסבר */}
-            <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-2xl shadow-xl p-6">
-              <h3 className="text-xl font-bold mb-3 text-gray-800">מה זה ציפה ניטרלית?</h3>
-              <div className="space-y-3 text-sm text-gray-700 leading-relaxed">
-                <p>
-                  כשצפיפות הגוף <strong>שווה בדיוק</strong> לצפיפות הנוזל, הגוף נמצא במצב של <strong>ציפה ניטרלית</strong>.
-                </p>
-                
-                <div className="bg-white bg-opacity-70 p-3 rounded-lg">
-                  <p className="font-semibold mb-2">במצב זה קורים שני דברים:</p>
-                  <ul className="list-disc list-inside space-y-1 mr-2">
-                    <li>הגוף לא שוקע ולא צף - הוא נשאר במקום</li>
-                    <li>כוח הכבידה = כוח העילוי (ארכימדס)</li>
-                  </ul>
-                </div>
-
-                <div className="bg-white bg-opacity-70 p-3 rounded-lg">
-                  <p className="font-semibold mb-2">דוגמאות מהחיים:</p>
-                  <ul className="list-disc list-inside space-y-1 mr-2">
-                    <li><strong>צוללות:</strong> משנות כמות מים במכלים</li>
-                    <li><strong>דגים:</strong> משתמשים בשלפוחית ציפה</li>
-                    <li><strong>אסטרונאוטים:</strong> מתאמנים בבריכות ענק</li>
-                  </ul>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* מקרא צבעים */}
-        <div className="mt-8 bg-white rounded-2xl shadow-xl p-6">
-          <h3 className="text-lg font-bold mb-4 text-center text-gray-800">מקרא צבעים</h3>
-          <div className="flex justify-center gap-8">
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-full bg-blue-400"></div>
-              <span className="text-sm text-gray-700">צף (קל מהנוזל)</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-full bg-green-400"></div>
-              <span className="text-sm text-gray-700">ציפה ניטרלית</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-full bg-red-400"></div>
-              <span className="text-sm text-gray-700">שוקע (כבד מהנוזל)</span>
-            </div>
-          </div>
-        </div>
-
-        {/* המלצה לצפייה בסרטונים */}
-        <div className="mt-8 bg-gradient-to-br from-purple-50 to-pink-50 rounded-2xl shadow-xl p-6">
-          <h3 className="text-xl font-bold mb-4 text-center text-gray-800">
-            📺 המלצה לצפייה בסרטונים קשורים
-          </h3>
-          <div className="flex flex-col md:flex-row justify-center gap-4">
-            <a 
-              href="https://www.youtube.com/watch?v=YSdMWI2hFAA&t=1s" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-3 bg-white hover:bg-gray-50 text-gray-700 font-semibold py-4 px-6 rounded-xl shadow-md hover:shadow-lg transition-all duration-300 border-2 border-purple-200 hover:border-purple-400"
-            >
-              <span className="text-2xl">🎬</span>
-              <span>סרטון 1 - הדגמת ציפה ניטרלית</span>
-            </a>
-            <a 
-              href="https://www.youtube.com/watch?v=wxwfvU5-gt0" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-3 bg-white hover:bg-gray-50 text-gray-700 font-semibold py-4 px-6 rounded-xl shadow-md hover:shadow-lg transition-all duration-300 border-2 border-pink-200 hover:border-pink-400"
-            >
-              <span className="text-2xl">🎬</span>
-              <span>סרטון 2 - ריחוף במים</span>
-            </a>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+function update() {
+  const d = diff();
+  $('ov').textContent = $('ball').textContent = $('obj').value;
+  $('fv').textContent = $('liq').value;
+  $('diff').textContent = d;
+  $('fluid').style.background = `rgba(59,130,246,${Math.min($('liq').value / 2000, 0.8)})`;
+  $('ball').style.backgroundColor = neutral() ? '#34d399' : d < 0 ? '#60a5fa' : '#f87171';
+  $('ball').style.cursor = neutral() ? 'grab' : 'not-allowed';
+  $('status').textContent = neutral() ? 'ציפה ניטרלית - גררו את הגוף לכל מקום והוא יישאר שם!'
+    : d < 0 ? 'הגוף צף - נע כלפי מעלה' : 'הגוף שוקע - נע כלפי מטה';
+  if (neutral() && !wasNeutral) { y = 230; v = 0; }
+  wasNeutral = neutral();
+  draw();
 }
+
+setInterval(() => {
+  if (neutral() || drag) return;
+  v = (v + diff() * 0.001) * 0.88;
+  const next = y + v;
+  y = Math.max(55, Math.min(375, next));
+  if (y !== next) v = 0;
+  draw();
+}, 20);
+
+$('obj').oninput = $('liq').oninput = update;
+$('ball').onpointerdown = e => {
+  if (!neutral()) return;
+  drag = true; v = 0;
+  $('ball').setPointerCapture(e.pointerId);
+};
+$('ball').onpointermove = e => {
+  if (!drag) return;
+  y = Math.max(55, Math.min(375, e.clientY - $('tank').getBoundingClientRect().top - 4));
+  draw();
+};
+$('ball').onpointerup = $('ball').onpointercancel = () => drag = false;
+update();
+</script>
+</body>
+</html>
